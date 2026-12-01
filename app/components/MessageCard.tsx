@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { useUser } from "../lib/useUser";
 
 type MessageImage = {
   id: number;
@@ -12,6 +13,7 @@ type Message = {
   id: number;
   content: string;
   created_at: string;
+  user_id: string;
   images: MessageImage[];
 };
 
@@ -20,35 +22,34 @@ export default function MessageCard() {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const canSend = !!userEmail && text.trim().length > 0 && !sending;
   const [files, setFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingIndex, setUploadingIndex] = useState(-1);
+  const { user } = useUser();
+  const userEmail = user?.email ?? null;     // 兼容原来的判断
+  const userId = user?.id ?? null;
+  const canSend = !!userEmail && text.trim().length > 0 && !sending;
+  const [listError, setListError] = useState("");
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setUserEmail(data.session?.user.email ?? null);
-    });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUserEmail(session?.user.email ?? null);
-      setError("");
-      setText("");
-    });
-    return () => data.subscription.unsubscribe();
-  }, []);
+    setError("");
+    setText("");
+    setFiles?.([]);
+  }, [user?.id]);
 
   async function loadMessages() {
     const { data, error } = await supabase
       .from("messages")
-      .select("id, content, created_at, images(id, path)")
+      .select("id, content, created_at, user_id, images(id, path)")
       .order("created_at", { ascending: false })
       .limit(10);
 
     if (error) {
       console.error(error);
+      setListError("留言加载失败");
       return;
     }
+    setListError("");
     setMessages((data as Message[]) ?? []);
   }
 
@@ -69,20 +70,18 @@ export default function MessageCard() {
         const { data: userData } = await supabase.auth.getUser();
         const uid = userData.user?.id;
         if (!uid) throw new Error("用户未登录");
-
         for (const [i, f] of files.entries()) {
           setUploadingIndex(i);
-          
-            const ext = f.name.split(".").pop()?.toLowerCase() ?? "png";
-            const path = `${uid}/${crypto.randomUUID()}.${ext}`;
 
-            const { error: uploadError } = await supabase.storage
-              .from("message-images")
-              .upload(path, f, { contentType: f.type });
+          const ext = f.name.split(".").pop()?.toLowerCase() ?? "png";
+          const path = `${uid}/${crypto.randomUUID()}.${ext}`;
 
-            if (uploadError) throw uploadError;
-            paths.push(path);
-          
+          const { error: uploadError } = await supabase.storage
+            .from("message-images")
+            .upload(path, f, { contentType: f.type });
+
+          if (uploadError) throw uploadError;
+          paths.push(path);
         }
         setUploadingIndex(-1);
       }
@@ -112,6 +111,35 @@ export default function MessageCard() {
       setError("发送失败：" + ((err as Error).message ?? "未知错误"));
     } finally {
       setSending(false);
+    }
+  }
+
+  async function deleteMessage(m: Message) {
+    if (!confirm("确定删除这条留言？图片也会一起删掉。")) return;
+
+    setError("");
+    try {
+      // ① 先删文件（关键：此时手里还有 path）
+      const paths = m.images.map((img) => img.path);
+      if (paths.length > 0) {
+        const { error: removeError } = await supabase.storage
+          .from("message-images")
+          .remove(paths);
+        if (removeError) throw removeError;
+      }
+
+      // ② 再删数据库行（images 行会被 cascade 带走）
+      const { error: delError } = await supabase
+        .from("messages")
+        .delete()
+        .eq("id", m.id);
+
+      if (delError) throw delError;
+
+      await loadMessages();
+    } catch (err) {
+      console.error(err);
+      setError("删除失败：" + ((err as Error).message ?? "未知错误"));
     }
   }
 
@@ -182,9 +210,11 @@ export default function MessageCard() {
       )}
 
       <ul className="mt-5 space-y-2">
-        {messages.length === 0 && (
+        {listError ? (
+          <li className="text-center text-xs text-red-400">{listError}</li>
+        ) : messages.length === 0 ? (
           <li className="text-center text-xs text-zinc-500">还没有留言，做第一个吧</li>
-        )}
+        ) : null}
         {messages.map((m) => (
           <li
             key={m.id}
@@ -205,6 +235,15 @@ export default function MessageCard() {
                   />
                 ))}
               </div>
+            )}
+            {m.user_id === userId && (
+              <button
+                type="button"
+                onClick={() => deleteMessage(m)}
+                className="ml-2 text-[11px] text-zinc-500 transition-colors hover:text-red-400"
+              >
+                删除
+              </button>
             )}
           </li>
         ))}

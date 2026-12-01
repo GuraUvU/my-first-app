@@ -1,29 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { supabase } from "../lib/supabase";
+import { useUser } from "../lib/useUser";
 
 export default function AuthCard() {
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [userEmail, setUserEmail] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
-    const [msg, setMsg] = useState("");
-
-    useEffect(() => {
-        // 1) 进来先问一次：现在有人登录吗
-        supabase.auth.getSession().then(({ data }) => {
-            setUserEmail(data.session?.user.email ?? null);
-        });
-
-        // 2) 之后一直听着：登录/退出都会触发
-        const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-            setUserEmail(session?.user.email ?? null);
-        });
-
-        // 3) 清理：组件卸载时取消订阅（和 clearInterval 一个道理）
-        return () => data.subscription.unsubscribe();
-    }, []);
+  const { user } = useUser();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
 
     async function signUp() {
         setBusy(true);
@@ -53,10 +39,10 @@ export default function AuthCard() {
         setMsg("已退出");
     }
 
-    if (userEmail) {
-        return (
+    if (user) {
+    return (
             <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 text-center sm:col-span-3">
-                <p className="text-sm text-zinc-300">已登录：{userEmail}</p>
+                <p className="text-sm text-zinc-300">已登录：{user.email}</p>
                 <button
                     type="button"
                     onClick={signOut}

@@ -10,6 +10,7 @@ import { supabase } from "./lib/supabase";
 import GoldCard from "./components/GoldCard";
 import MessageCard from "./components/MessageCard";
 import AuthCard from "./components/AuthCard";
+import Skeleton from "./components/Skeleton";
 
 type CardRow = {
   id: number;
@@ -20,6 +21,8 @@ type CardRow = {
 export default function Home() {
   const [cards, setCards] = useState<CardRow[]>([]);
   const [open, setOpen] = useState(false);
+  const [cardsLoading, setCardsLoading] = useState(true);
+  const [cardsError, setCardsError] = useState("");
 
   async function loadCards() {
     const { data, error } = await supabase
@@ -29,9 +32,24 @@ export default function Home() {
 
     if (error) {
       console.error(error);
+      setCardsError("卡片加载失败，请刷新页面");
+      setCardsLoading(false);
       return;
     }
     setCards(data as CardRow[]);
+    setCardsLoading(false);
+  }
+
+  function CardSkeleton() {
+    return (
+      <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6">
+        <Skeleton className="h-5 w-24" />
+        <div className="mt-3 space-y-1.5">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-3/4" />
+        </div>
+      </div>
+    );
   }
 
   useEffect(() => {
@@ -52,9 +70,19 @@ export default function Home() {
         </header>
         {/* 中间：三张卡片 */}
         <section className="mt-14 grid grid-cols-1 gap-5 sm:mt-16 sm:grid-cols-3 sm:gap-6">
-          {cards.map((card) => (
-            <Card key={card.id} title={card.title} lines={card.lines} />
-          ))}
+          {cardsLoading ? (
+            <>
+              <CardSkeleton />
+              <CardSkeleton />
+              <CardSkeleton />
+            </>
+          ) : cardsError ? (
+            <p className="text-center text-sm text-red-400 sm:col-span-3">{cardsError}</p>
+          ) : (
+            cards.map((card) => (
+              <Card key={card.id} title={card.title} lines={card.lines} />
+            ))
+          )}
           <QuoteCard />
           <RateCard />
           <GoldCard />
