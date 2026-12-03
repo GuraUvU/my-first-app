@@ -19,6 +19,9 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: !isStaticExport,
   partialPrefetching: !isStaticExport,
+  // 静态导出时忽略 .ts 路由文件（API Route 是服务端代码，导出成静态站时不存在）
+  // 这样同一份代码既能在 Vercel 跑 API，又能导出纯静态包给腾讯云
+  pageExtensions: isStaticExport ? ["tsx", "jsx"] : ["ts", "tsx", "js", "jsx"],
   turbopack: {
     rules: {
       "*.css": {
