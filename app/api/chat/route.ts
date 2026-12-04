@@ -15,12 +15,18 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { message } = await req.json();
-    if (!message?.trim()) {
-      return json({ error: "message 不能为空" }, 400);
+    const { messages } = await req.json();
+
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return json({ error: "messages 不能为空" }, 400);
     }
 
-    const res = await fetch("https://api.deepseek.com/chat/completions", {
+    // 只信任 user / assistant，且最多最近 12 条（防注入 + 控成本）
+    const safe = messages
+      .filter((m: { role?: string }) => m.role === "user" || m.role === "assistant")
+      .slice(-12);
+
+    const upstream = await fetch("https://api.deepseek.com/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -28,25 +34,26 @@ export async function POST(req: Request) {
       },
       body: JSON.stringify({
         model: "deepseek-chat",
+        stream: true,
         messages: [
-          { role: "system", content: "你是一个中文助手，回答简洁，不超过三句话。" },
-          { role: "user", content: message },
+          { role: "system", content: "你是一个中文助手，回答简洁。" },
+          ...safe,
         ],
-        temperature: 1.0,
+        temperature: 1.0,        // 0 / 1 / 1.5 
       }),
     });
 
-    if (!res.ok) {
-      const detail = await res.text();
-      return json({ error: detail }, res.status);
+    if (!upstream.ok) {
+      const detail = await upstream.text();
+      return json({ error: detail }, upstream.status);
     }
 
-    const data = await res.json();
-    console.log("usage:", data.usage);
-
-    return json({
-      reply: data.choices?.[0]?.message?.content ?? "",
-      usage: data.usage,
+    return new NextResponse(upstream.body, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+      }
     });
   } catch (error) {
     console.error("调用 DeepSeek 失败:", error);

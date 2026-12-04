@@ -11,6 +11,7 @@ import GoldCard from "./components/GoldCard";
 import MessageCard from "./components/MessageCard";
 import AuthCard from "./components/AuthCard";
 import Skeleton from "./components/Skeleton";
+import ChatCard from "./components/ChatCard";
 
 type CardRow = {
   id: number;
@@ -86,8 +87,9 @@ export default function Home() {
           <QuoteCard />
           <RateCard />
           <GoldCard />
-          <MessageCard />
           <AuthCard />
+          <MessageCard />
+          <ChatCard />
         </section>
         {/* 底部：按钮 */}
         <div className="mt-16 flex flex-col items-center gap-3 sm:mt-20 sm:flex-row sm:justify-center sm:gap-4">
