@@ -16,6 +16,8 @@
 - **今日汇率**：open.er-api.com 的美元汇率，支持刷新
 - **实时金价**：gold-api 报价 + 汇率换算成「元/克」，每 60 秒自动刷新（`Promise.all` 并行请求 + `clearInterval` 清理）
 - **留言板**：登录后可发文字 + 最多 5 张图片，可删除自己的留言，图片存 Supabase Storage
+- **AI 对话**：DeepSeek 流式输出（打字机）、可随时停止、支持多轮对话（仅 Vercel，静态站无服务端）
+- **简历匹配工具**：上传 PDF / TXT 简历 + 粘贴 JD，返回结构化打分（分数 / 结论 / 优势 / 缺口 / 建议）。PDF 在**浏览器本地解析**，文件不上传服务器
 - **登录 / 注册**：Supabase Auth（邮箱密码），登录态通过自定义 Hook `useUser()` 复用
 - **关于页**：`/about`，练习 App Router 的多页面路由
 
@@ -34,7 +36,7 @@
 ## 本地运行
 
 ```bash
-npm install
+npm install          # postinstall 会自动把 pdfjs 的 worker/字体复制到 public/pdfjs
 npm run dev          # http://localhost:3000
 ```
 

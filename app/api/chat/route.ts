@@ -39,7 +39,7 @@ export async function POST(req: Request) {
           { role: "system", content: "你是一个中文助手，回答简洁。" },
           ...safe,
         ],
-        temperature: 1.0,        // 0 / 1 / 1.5 
+        temperature: 0,        // 0 / 1 / 1.5 
       }),
     });
 
